@@ -1,5 +1,16 @@
 import { z } from "zod";
 
+/**
+ * Exposes flexible, general-purpose MCP tools that mirror API operations.
+ *
+ * LLM decision-making: Higher. The LLM selects fields and values.
+ * Parameter freedom: High within the defined schemas.
+ * Predictability: Depends on the LLM choosing appropriate inputs.
+ * Risk of confusion: Higher when business rules are implicit.
+ * Output: Returns the HTTP response status, data, and headers.
+ *
+ * Best for tasks requiring custom settings and fine-grained control.
+ */
 export default function apiBasedTools(server) {
   const API_BASE_URL = process.env.API_BASE_URL || "http://localhost:3000/api";
 
