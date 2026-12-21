@@ -25,6 +25,7 @@ const authConfig = {
     apiKey({
       defaultPrefix: "issues_",
       enableMetadata: true,
+      enableSessionForAPIKeys: true,
     }),
   ],
 };
