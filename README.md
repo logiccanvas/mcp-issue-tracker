@@ -1,223 +1,169 @@
-# Issue Tracker
+# Issue Tracker MCP Server
 
-A modern, full-stack issue tracking application built with React, Fastify, and SQLite.
+An MCP server project for exploring how tool design affects an LLM's ability to work with an issue tracker. The server exposes a REST API through two approaches, giving the model either fine-grained control over API fields or task-specific tools with predefined rules.
 
-## Features
+The supporting application includes a Fastify REST API, SQLite storage, Better Auth authentication, and a React interface.
 
-- 🔐 **Authentication** - Secure user authentication with BetterAuth
-- 📝 **Issue Management** - Create, read, update, and delete issues
-- 🏷️ **Tag System** - Organize issues with customizable tags
-- 🔍 **Advanced Filtering** - Filter by status, priority, assignee, tags, and search
-- 👥 **User Management** - Assign issues to team members
-- 📱 **Responsive Design** - Works great on desktop and mobile
-- ⚡ **Fast & Modern** - Built with modern web technologies
+## How it works
 
-## Tech Stack
+An MCP client discovers the server's tools and supplies arguments when calling one. The tool validates its inputs with Zod, calls the backend over HTTP, and returns the HTTP status, response data, and headers as text in an MCP response.
 
-### Backend
+### API-based tools
 
-- **Fastify** - High-performance Node.js web framework
-- **SQLite** - Lightweight, embedded database
-- **BetterAuth** - Modern authentication library
-- **TypeScript** - Type-safe JavaScript
+`api-based-tools.js` exposes operations that closely mirror the REST endpoints. The caller chooses the fields allowed by each tool's schema.
 
-### Frontend
+For example, `issues-create` accepts a title and optional description, status, priority, assignee, and tag IDs. The caller decides which settings to send.
 
-- **React 18** - Modern React with hooks
-- **Vite** - Fast build tool and dev server
-- **Tailwind CSS** - Utility-first CSS framework
-- **shadcn/ui** - Beautiful, accessible components
-- **TypeScript** - Type-safe JavaScript
+Available tools
 
-## Project Structure
+- Issues — `issues-list`, `issues-create`, `issues-get`, `issues-update`, `issues-delete`
+- Tags — `tags-list`, `tags-create`, `tags-delete`
+- Users — `users-list`
+- Authentication — `api-key-verify`
+- Health — `health-status`, `health-ready`, `health-live`
 
-```
-├── backend/          # Fastify API server
-│   ├── src/
-│   │   └── index.ts  # Main server file
-│   ├── package.json
-│   └── tsconfig.json
-├── frontend/         # React application
-│   ├── src/
-│   │   ├── App.tsx
-│   │   ├── main.tsx
-│   │   └── lib/
-│   │       └── utils.ts
-│   ├── package.json
-│   └── tsconfig.json
-└── package.json      # Root workspace configuration
-```
+### Jobs-based tools
 
-## Getting Started
+`jobs-based-tools.js` exposes common tasks. The server supplies predefined settings so the caller has fewer fields to choose.
 
-### Prerequisites
+| Tool | Caller supplies | Server supplies |
+| --- | --- | --- |
+| `create-bug` | Title and description | High priority, initial status, bug tag |
+| `create-feature-request` | Title and description | Low priority, initial status, feature tag |
+| `update-ticket-status` | Issue ID and status | Update request containing only the status |
 
-- Node.js 18+ and npm
-- Git
+All three tools also require an API key. The creation tools currently use fixed tag IDs, 3 for bugs and 4 for features. Confirm those IDs match the database before using them.
 
-### Installation
+### Choosing an approach
 
-1. **Clone the repository**
+| | API-based | Jobs-based |
+| --- | --- | --- |
+| Parameter freedom | More fields within the schema | Inputs specific to the task |
+| LLM decisions | More choices about field values | Fewer choices because defaults are fixed |
+| Predictability | Depends on the caller's choices | More predictable when the task matches the defaults |
+| Risk of confusion | Higher when business rules are implicit | Lower when tool purposes and defaults are clear |
+| Output | HTTP status, data, headers | Same HTTP response format |
 
-   ```bash
-   git clone <your-repo-url>
-   cd issues
-   ```
+Use API-based tools for custom settings. Use jobs-based tools for repeatable tasks whose rules are known in advance.
 
-2. **Set up the backend**
+## Project structure
 
-   ```bash
-   cd backend
-   npm install
-
-   # Copy environment template and configure
-   cp .env.template .env
-   # Edit .env with your settings
-
-   # Run database migrations
-   npm run migrate
-
-   # Seed with sample data (optional)
-   npm run seed
-   ```
-
-3. **Set up the frontend**
-
-   ```bash
-   cd ../frontend
-   npm install
-
-   # Copy environment template and configure
-   cp .env.template .env
-   # Edit .env with your settings
-   ```
-
-4. **Start the development servers**
-
-   From the project root:
-
-   ```bash
-   npm run dev
-   ```
-
-   Or start individually:
-
-   ```bash
-   # Backend (in backend/ directory)
-   npm run dev
-
-   # Frontend (in frontend/ directory)
-   npm run dev
-   ```
-
-5. **Access the application**
-   - Frontend: http://localhost:5173
-   - Backend API: http://localhost:3000
-   - Health check: http://localhost:3000/health
-
-## Environment Configuration
-
-### Backend (.env)
-
-```env
-DATABASE_PATH=database.sqlite
-BETTER_AUTH_SECRET=your-super-secret-auth-key-change-this-in-production
-BETTER_AUTH_BASE_URL=http://localhost:3000
-PORT=3000
-HOST=0.0.0.0
-NODE_ENV=development
-FRONTEND_URL=http://localhost:5173
-LOG_LEVEL=info
+```text
+issue-tracker-mcp/
+  main.js                 # Stdio MCP server, API-based tools and schema resource
+  streamable.js           # Streamable HTTP MCP server, jobs-based tools
+  api-based-tools.js      # Resource-oriented tool definitions
+  jobs-based-tools.js     # Task-oriented tool definitions
+backend/                  # Fastify API, authentication and SQLite
+frontend/                 # React and Vite issue tracker UI
+API.md                    # REST API reference
+TESTING.md                # Application testing notes
 ```
 
-### Frontend (.env)
+## Getting started
 
-```env
-VITE_API_URL=http://localhost:3000/api
-VITE_NODE_ENV=development
-```
+Use a current Node.js release compatible with the dependencies (Node.js 22.12+ recommended) and npm.
 
-## Available Scripts
+### 1. Install dependencies
 
-### Root Scripts
-
-- `npm run dev` - Start both frontend and backend in development mode
-- `npm run build` - Build both frontend and backend for production
-- `npm run test` - Run all tests (frontend + backend)
-
-### Backend Scripts
-
-- `npm run dev` - Start development server with hot reload
-- `npm run build` - Build for production
-- `npm run start` - Start production server
-- `npm run test` - Run test suite
-- `npm run test:watch` - Run tests in watch mode
-- `npm run migrate` - Run database migrations
-- `npm run seed` - Seed database with sample data
-
-### Frontend Scripts
-
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run preview` - Preview production build
-- `npm run test` - Run test suite
-- `npm run lint` - Run ESLint
-
-## API Documentation
-
-### Authentication Endpoints
-
-- `POST /api/auth/sign-up/email` - User registration
-- `POST /api/auth/sign-in/email` - User login
-- `POST /api/auth/sign-out` - User logout
-- `GET /api/auth/get-session` - Get current user session
-
-### Issues API
-
-- `GET /api/issues` - List issues with filtering and pagination
-- `POST /api/issues` - Create new issue
-- `GET /api/issues/:id` - Get issue by ID
-- `PUT /api/issues/:id` - Update issue
-- `DELETE /api/issues/:id` - Delete issue
-
-### Tags API
-
-- `GET /api/tags` - List all tags
-- `POST /api/tags` - Create new tag
-- `DELETE /api/tags/:id` - Delete tag
-
-### Users API
-
-- `GET /api/users` - List users (for assignment)
-
-### Health Check
-
-- `GET /health` - Application health status
-- `GET /health/ready` - Readiness probe
-- `GET /health/live` - Liveness probe
-
-## Testing
-
-Run the comprehensive test suite:
+From the repository root
 
 ```bash
-# All tests
+npm install
+npm --prefix backend install
+npm --prefix frontend install
+npm --prefix issue-tracker-mcp install
+```
+
+### 2. Prepare the backend
+
+```bash
+cp backend/.env.template backend/.env
+cp frontend/.env.template frontend/.env
+```
+
+Set a strong `BETTER_AUTH_SECRET` in `backend/.env`. The application expects SQLite at `backend/database.sqlite`, including the Better Auth, API key, and issue tracker tables.
+
+The repository includes a development database. Back it up before making changes. Fresh database setup needs additional care because the migration runner executes individual statements and some migration files are empty. The Better Auth schema is in `backend/better-auth_migrations/`; the API key table must also be provisioned for the installed Better Auth plugin.
+
+Optional sample data can be loaded with `npm --prefix backend run db:seed`. **Seeding deletes existing issue, tag, and user data.** Use it only with a disposable development database.
+
+### 3. Start the application
+
+```bash
+npm run dev
+```
+
+The frontend runs at http://localhost:5173 and the backend at http://localhost:3000. Sign up through the UI and use **Copy API Key** to generate a key for authenticated tool calls. This invalidates previous keys for the user. Keep the key private.
+
+### 4. Connect an MCP client
+
+Choose the entry point for the transport and tool set you want to explore.
+
+#### Stdio · API-based tools
+
+Configure your MCP client to launch Node with the absolute path to `main.js`. For example, replace the path below with your checkout path
+
+```json
+{
+  "mcpServers": {
+    "issue-tracker": {
+      "command": "node",
+      "args": ["/absolute/path/to/issue-tracker-mcp/main.js"],
+      "env": {
+        "API_BASE_URL": "http://localhost:3000/api"
+      }
+    }
+  }
+}
+```
+
+This server also exposes the read-only `schema://database` resource, which reads the SQLite table definitions.
+
+#### Streamable HTTP · Jobs-based tools
+
+Start the HTTP server
+
+```bash
+API_BASE_URL=http://localhost:3000/api node issue-tracker-mcp/streamable.js
+```
+
+Connect an MCP client supporting Streamable HTTP to http://localhost:3100/mcp. The server creates a session during initialization.
+
+Both tool sets accept `apiKey` for authenticated operations and send it to the backend as `x-api-key`. The default `API_BASE_URL` is `http://localhost:3000/api`.
+
+## Try the tools
+
+With the backend and MCP client connected, try asking
+
+- API-based — “Create an issue titled Login fails with high priority.”
+- Jobs-based — “Create a bug titled Login fails with the default bug settings.”
+
+Inspect the tool arguments and response in your client to see which decisions the model made and which the server supplied.
+
+## Implementation notes
+
+- The MCP schemas and backend route validation use `not_started`, `in_progress`, and `done`. Migration 006 defines `open`, `in_progress`, `resolved`, and `closed` instead. The included database currently uses the former values. Align the schema and routes before applying migrations that change these values.
+- The jobs-based tool defaults currently include `not_started`, so they also need alignment with the backend.
+- The HTTP server is intended for local development. It disables DNS rebinding protection for Inspector compatibility. Review transport security before exposing it to a network.
+- API responses are returned with their HTTP status even when the backend reports an error. A network failure returns status 0 and an error message.
+
+## API and tests
+
+See [API.md](API.md) for endpoint examples and [TESTING.md](TESTING.md) for test notes. The REST documentation may differ from current implementation details.
+
+```bash
+npm run build
 npm run test
+```
 
-# Backend tests only
-cd backend && npm test
+For single-run test suites
 
-# Frontend tests only
-cd frontend && npm test
-
-# Watch mode
-npm run test:watch
+```bash
+npm --prefix backend run test:run
+npm --prefix frontend run test:run
 ```
 
 ## License
 
-This project is licensed under the Apache 2.0 License - see the [LICENSE](LICENSE) file for details.
-
-## Support
-
-If you encounter any issues or have questions, please [open an issue](https://github.com/your-username/issues/issues) on GitHub.
+[Apache 2.0](LICENSE)
